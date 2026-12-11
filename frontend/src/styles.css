@@ -892,3 +892,51 @@ tbody tr:hover { background: #f8faf6; }
 @media (max-width: 400px) {
   .login-mobile-brand > span:last-child { display: none; }
 }
+.leave-toolbar {
+  min-height: 58px;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-bottom: 1px solid #e8eee6;
+  color: #718176;
+  font-size: 11px;
+}
+.leave-filter-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.leave-filter-tabs button {
+  min-height: 32px;
+  padding: 0 12px;
+  border: 1px solid transparent;
+  border-radius: 7px;
+  background: transparent;
+  color: #647568;
+  font: 600 10px 'DM Sans', sans-serif;
+  cursor: pointer;
+  transition: background-color .16s ease, color .16s ease, border-color .16s ease;
+}
+.leave-filter-tabs button:hover:not(.selected) {
+  border-color: #e1e8df;
+  background: #f5f8f3;
+  color: #345441;
+}
+.leave-filter-tabs button.selected {
+  border-color: #d7e3d4;
+  background: #eaf2e8;
+  color: #315541;
+}
+.leave-filter-tabs button:focus-visible {
+  outline: 3px solid rgba(92, 130, 96, .25);
+  outline-offset: 2px;
+}
+@media (max-width: 520px) {
+  .leave-toolbar {
+    align-items: flex-start;
+    flex-direction: column;
+    padding: 12px 14px;
+  }
+}
