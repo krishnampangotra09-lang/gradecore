@@ -167,7 +167,9 @@
 .portal-quiz-options input{accent-color:#725bd2}
 .portal-toast{position:fixed;z-index:40;right:20px;bottom:20px;max-width:min(360px,calc(100vw - 32px));padding:12px 15px;border:1px solid #4a3c89;border-radius:9px;background:#302958;color:#fff;font-size:9px;box-shadow:0 10px 30px #211d3d35;animation:portalPop .2s ease-out}
 .portal-loading{min-height:100vh;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:13px;background:#f7f6fb;color:#79768b;font-size:10px}
-.portal-loading-mark{width:43px;height:43px;display:grid;place-items:center;border-radius:14px;background:#735be0;color:#fff;font:700 25px Georgia,serif}
+.portal-loading-mark{position:relative;width:43px;height:43px;display:grid;place-items:center;border-radius:14px;background:#735be0;color:#fff;font:700 25px Georgia,serif}
+.portal-loading-mark svg{width:25px;height:25px;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;animation:portalLoadingPulse 1s ease-in-out infinite}
+@keyframes portalLoadingPulse{0%,100%{transform:scale(.88);opacity:.75}50%{transform:scale(1);opacity:1}}
 .portal-loading p{margin:0}
 .portal-loading .portal-text-button{min-height:32px}
 .portal-print-summary{color:#333}
@@ -228,6 +230,8 @@
 .tone-yellow{border-color:#e9e4d1;background:linear-gradient(145deg,#faf8ed,#f1eddc)}
 .portal-card-icon{width:42px;height:42px;border-radius:12px;color:#42684f;font-size:21px}
 .tone-lime .portal-card-icon{color:#758345}.tone-blue .portal-card-icon{color:#4b7567}.tone-peach .portal-card-icon{color:#a4774d}.tone-pink .portal-card-icon{color:#9b6870}.tone-cyan .portal-card-icon{color:#4c7857}.tone-yellow .portal-card-icon{color:#987c42}
+.portal-card-icon.portal-card-icon-text{font-size:10px;letter-spacing:0}
+.portal-empty-state>span.portal-empty-label{font-size:10px;font-weight:700;letter-spacing:1px;color:#718174}
 .portal-card-index{color:#7f8a80;font-size:9px}
 .portal-card-tag{margin-top:15px;color:#718174;font-size:8px;letter-spacing:1.15px}
 .portal-service-card>strong{margin-top:5px;color:#2d4939;font-size:16px}

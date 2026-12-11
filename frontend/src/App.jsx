@@ -19,7 +19,7 @@ const today = new Intl.DateTimeFormat('en', { weekday:'long', month:'long', day:
 
 function SignOutOverlay({ confirmOpen, signingOut, onCancel, onConfirm, role }) {
   if(!confirmOpen&&!signingOut)return null;
-  return <div className={`signout-overlay ${signingOut?'signing-out':''}`} role="presentation">
+  return <div className={`signout-overlay ${signingOut?'signing-out':''} signout-${role}`} role="presentation">
     {signingOut?<div className="signout-animation" role="status" aria-live="polite">
       <div className="signout-mark"><span aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M10 5H6.5A1.5 1.5 0 0 0 5 6.5v11A1.5 1.5 0 0 0 6.5 19H10"/><path d="M14 8l4 4-4 4"/><path d="M18 12H9"/></svg></span><i/></div>
       <h2>Signing you out</h2>
@@ -37,6 +37,25 @@ function SignOutOverlay({ confirmOpen, signingOut, onCancel, onConfirm, role }) 
         <button type="button" className="signout-confirm" onClick={onConfirm}>Sign out <span>→</span></button>
       </div>
     </section>}
+  </div>;
+}
+
+function SignInOverlay({ busy, role }) {
+  if(!busy)return null;
+  return <div className={`signin-overlay signin-${role}`} role="status" aria-live="polite">
+    <div className="signin-animation">
+      <div className="signin-mark" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none">
+          <path d="M14 5h3.5A1.5 1.5 0 0 1 19 6.5v11a1.5 1.5 0 0 1-1.5 1.5H14"/>
+          <path d="M10 8l-4 4 4 4"/>
+          <path d="M6 12h10"/>
+        </svg>
+        <i/>
+      </div>
+      <h2>Signing you in</h2>
+      <p>Opening your {role==='student'?'student portal':'faculty workspace'}…</p>
+      <div className="signin-progress"><i/></div>
+    </div>
   </div>;
 }
 
@@ -190,7 +209,7 @@ export default function App() {
   const [authenticated,setAuthenticated]=useState(()=>Boolean(sessionStorage.getItem('gradecore_token')));
   const [authChecking,setAuthChecking]=useState(()=>Boolean(sessionStorage.getItem('gradecore_token')));
   const [teacher,setTeacher]=useState(()=>{try{return JSON.parse(sessionStorage.getItem('gradecore_user')||'null');}catch{return null;}});
-  const [loginBusy,setLoginBusy]=useState(false),[loginError,setLoginError]=useState('');
+  const [loginBusy,setLoginBusy]=useState(false),[loginSigning,setLoginSigning]=useState(false),[loginError,setLoginError]=useState('');
   const [page,setPage]=useState('overview'), [dash,setDash]=useState(null), [courses,setCourses]=useState([]), [students,setStudents]=useState([]),[classOptions,setClassOptions]=useState([]),[leaveRequests,setLeaveRequests]=useState([]),[serviceRequests,setServiceRequests]=useState([]),[leaveBusy,setLeaveBusy]=useState('');
   const [signOutConfirm,setSignOutConfirm]=useState(false),[signingOut,setSigningOut]=useState(false);
   const [query,setQuery]=useState(''),[classFilter,setClassFilter]=useState(''),[statusFilter,setStatusFilter]=useState(''),[dialog,setDialog]=useState(false),[editing,setEditing]=useState(null),[error,setError]=useState(''),[toast,setToast]=useState(''),[busy,setBusy]=useState(false),[menu,setMenu]=useState(false),[gradeSaving,setGradeSaving]=useState('');
@@ -200,7 +219,25 @@ export default function App() {
   useEffect(()=>{const expired=()=>{sessionStorage.removeItem('gradecore_user');setAuthenticated(false);setTeacher(null);};window.addEventListener('gradecore:unauthorized',expired);return()=>window.removeEventListener('gradecore:unauthorized',expired);},[]);
   useEffect(()=>{if(authenticated&&teacher?.role==='teacher')refresh();},[authenticated,teacher?.role,refresh]); useEffect(()=>{const t=setTimeout(refreshStudents,160);return()=>clearTimeout(t);},[refreshStudents]);
   const notify=message=>{setToast(message);setTimeout(()=>setToast(''),3200);};
-  const signIn=async(email,password,role)=>{setLoginBusy(true);setLoginError('');try{const data=await api.login(email,password,role);sessionStorage.setItem('gradecore_token',data.token);sessionStorage.setItem('gradecore_user',JSON.stringify(data.user));setTeacher(data.user);setAuthenticated(true);}catch(e){setLoginError(e.message);}finally{setLoginBusy(false);}};
+  const signIn=async(email,password,role)=>{
+    setLoginBusy(true);
+    setLoginSigning(true);
+    setLoginError('');
+    try{
+      const data=await api.login(email,password,role);
+      await new Promise(resolve=>setTimeout(resolve,700));
+      sessionStorage.setItem('gradecore_token',data.token);
+      sessionStorage.setItem('gradecore_user',JSON.stringify(data.user));
+      setTeacher(data.user);
+      setAuthenticated(true);
+    }catch(e){
+      await new Promise(resolve=>setTimeout(resolve,350));
+      setLoginError(e.message);
+    }finally{
+      setLoginSigning(false);
+      setLoginBusy(false);
+    }
+  };
   const requestSignOut=()=>{setSignOutConfirm(true);};
   const signOut=async()=>{
     setSignOutConfirm(false);
@@ -227,8 +264,11 @@ export default function App() {
   const changePage=p=>{setPage(p);setMenu(false);window.location.hash=p==='overview'?'overview':p;};
   const exportCsv=()=>{const rows=[['Student','Email','Class','Status',...courses,'Total marks','Overall percentage','Letter grade'],...students.map(s=>[s.name,s.email,s.className,s.status,...courses.map(c=>s.grades[c]),s.totalMarks,s.average,s.letter])];const csv=rows.map(r=>r.map(v=>`"${String(v??'').replaceAll('"','""')}"`).join(',')).join('\r\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='gradecore-gradebook.csv';a.click();URL.revokeObjectURL(a.href);};
   const classes=useMemo(()=>classOptions,[classOptions]);
-  if(authChecking)return <main className="auth-loading"><div className="login-logo">M</div><span>Opening your Melbourne workspace…</span></main>;
-  if(!authenticated)return showLanding?<LandingPage onLogin={role=>{setLoginRole(role);setShowLanding(false);setLoginError('');}}/>:<LoginPage onLogin={signIn} onBack={()=>setShowLanding(true)} busy={loginBusy} error={loginError} initialRole={loginRole}/>;
+  if(authChecking)return <main className="auth-loading"><div className="auth-loading-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M14 5h3.5A1.5 1.5 0 0 1 19 6.5v11a1.5 1.5 0 0 1-1.5 1.5H14"/><path d="M10 8l-4 4 4 4"/><path d="M6 12h10"/></svg><i/></div><span>Opening Melbourne University…</span></main>;
+  if(!authenticated)return <>
+    {showLanding?<LandingPage onLogin={role=>{setLoginRole(role);setShowLanding(false);setLoginError('');}}/>:<LoginPage onLogin={signIn} onBack={()=>setShowLanding(true)} busy={loginBusy} error={loginError} initialRole={loginRole}/>}
+    <SignInOverlay busy={loginSigning} role={loginRole}/>
+  </>;
   if(teacher?.role==='student')return <>
     <StudentPortal user={teacher} onSignOut={requestSignOut}/>
     <SignOutOverlay confirmOpen={signOutConfirm} signingOut={signingOut} onCancel={()=>setSignOutConfirm(false)} onConfirm={signOut} role="student"/>

@@ -605,6 +605,118 @@ td {
 @keyframes signoutSpin { to { transform: rotate(360deg) } }
 @keyframes signoutProgress { from { width: 0 } to { width: 100% } }
 
+.auth-loading-mark {
+  position: relative;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  border: 1px solid rgba(81, 126, 94, .28);
+  border-radius: 50%;
+  color: #355a43;
+  background: #fff;
+  box-shadow: 0 12px 32px rgba(45, 79, 58, .12);
+}
+.auth-loading-mark svg {
+  width: 29px;
+  height: 29px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.auth-loading-mark i {
+  position: absolute;
+  inset: -7px;
+  border: 2px solid transparent;
+  border-top-color: #668a70;
+  border-right-color: #668a7055;
+  border-radius: 50%;
+  animation: signoutSpin .85s linear infinite;
+}
+
+.signin-overlay {
+  position: fixed;
+  z-index: 110;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+  background: rgba(24, 31, 31, .78);
+  backdrop-filter: blur(8px);
+  animation: signoutBackdrop .25s ease-out both;
+}
+.signin-animation {
+  width: min(330px, 100%);
+  color: #f4f2e8;
+  text-align: center;
+  animation: signoutExitIn .28s ease-out both;
+}
+.signin-mark {
+  position: relative;
+  width: 76px;
+  height: 76px;
+  display: grid;
+  place-items: center;
+  margin: 0 auto 20px;
+  border: 1px solid rgba(227, 211, 170, .58);
+  border-radius: 50%;
+  background: #18393a;
+  color: #eadcb9;
+  box-shadow: 0 12px 35px rgba(5, 20, 19, .38);
+}
+.signin-mark svg {
+  width: 29px;
+  height: 29px;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.signin-mark i {
+  position: absolute;
+  inset: -8px;
+  border: 1px solid transparent;
+  border-top-color: #d2bc86;
+  border-right-color: #d2bc8655;
+  border-radius: 50%;
+  animation: signoutSpin .85s linear infinite;
+}
+.signin-animation h2 {
+  margin: 0 0 7px;
+  font: 600 21px Manrope, sans-serif;
+  letter-spacing: -.3px;
+}
+.signin-animation p {
+  margin: 0;
+  color: #bdc8c1;
+  font-size: 10px;
+}
+.signin-progress {
+  height: 3px;
+  overflow: hidden;
+  margin: 20px auto 0;
+  border-radius: 4px;
+  background: rgba(255,255,255,.12);
+}
+.signin-progress i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: #d2bc86;
+  animation: signoutProgress .7s ease-out both;
+}
+.signin-student .signin-mark,
+.signout-student .signout-mark span {
+  background: #315541;
+  color: #efe5c9;
+}
+.signin-student .signin-mark i,
+.signout-student .signout-mark i {
+  border-top-color: #d2bc86;
+  border-right-color: #d2bc8655;
+}
+
 :root {
   --ink: #203a34;
   --muted: #78877f;
