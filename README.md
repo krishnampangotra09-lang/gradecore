@@ -4,7 +4,9 @@ Melbourne Universitys faculty and student portal for academic results, fee summ
 
 ## Start the app
 
-You need Node.js 18 or newer. Open two terminals in this `GradeCore` folder.
+You need Node.js 20.19 or newer and a running MongoDB server. The backend connects to `mongodb://127.0.0.1:27017/gradecore` by default. To use MongoDB Atlas or another server, set `MONGODB_URI` in the environment before starting the backend. `MONGODB_DB` can optionally override the database name in the URI.
+
+Open two terminals in this `GradeCore` folder.
 
 In the first terminal:
 
@@ -34,7 +36,7 @@ The student demo password works for all active sample student accounts. Student 
 
 Set `MELBOURNE_TEACHER_NAME`, `MELBOURNE_TEACHER_EMAIL`, and `MELBOURNE_TEACHER_PASSWORD` before starting the backend to change the demo faculty account. Set `MELBOURNE_STUDENT_PASSWORD` to change the shared student demo password. These credentials are for local demos; use a database, individual student passwords, and HTTPS for a real deployment. Sessions expire after eight hours or when the backend restarts.
 
-Records, attendance, and student service requests are saved in `backend/data/gradecore.json`. The file is created with sample Melbourne students the first time the API starts. On startup, the roster is extended to 60 records with clearly marked demo students (`demoRecord: true`), and all existing students are migrated to Class 12. The roster is limited to 60 students; deactivating a student keeps their record in the class roster. Generated demo records use fictional identities, example grades/fees, and the shared student demo password for active accounts. Set `GRADECORE_DATA_FILE` before starting the backend to use a separate JSON file, such as for an isolated local demo.
+Student records, attendance, leave requests, and student service requests are stored in MongoDB. On first startup, if the MongoDB database has no students, GradeCore imports `backend/data/gradecore.json` when present; otherwise it creates the sample Melbourne records. The initial roster is extended to 60 records with clearly marked demo students (`demoRecord: true`), and existing students are migrated to Class 12. The JSON file is only used for this one-time bootstrap and is not updated after startup. The roster is limited to 60 students; deactivating a student keeps their record in the class roster. Generated demo records use fictional identities, example grades/fees, and the shared student demo password for active accounts.
 
 ## Production build
 
@@ -50,19 +52,19 @@ The backend serves the built site and API together at `http://localhost:3000`. S
 
 ## Deploy online with Render
 
-GradeCore is deployed as one Node web service: the build creates the React site, and the backend serves that site and its API from the same public URL.
+GradeCore is configured as one Render web service by [`render.yaml`](./render.yaml): its build installs both apps and builds the React site, and the backend serves that site and API from the same public URL.
 
-1. Push the contents of this `GradeCore` folder to a GitHub repository. The included `.gitignore` keeps dependencies, build output, local settings, and `backend/data/*.json` out of Git. **Do not upload the data JSON file:** it can contain student names, email addresses, grades, and fee records.
-2. In Render, choose **New → Web Service** and connect the GitHub repository.
-3. If the repository contains the outer workspace folders, set **Root Directory** to `GradeCore`. If the repository root itself contains `backend/` and `frontend/`, leave **Root Directory** empty.
-4. Set the **Build Command** to `cd frontend && npm install && npm run build` and the **Start Command** to `cd backend && npm start`.
-5. In **Environment**, set `MELBOURNE_TEACHER_NAME`, `MELBOURNE_TEACHER_EMAIL`, `MELBOURNE_TEACHER_PASSWORD`, and `MELBOURNE_STUDENT_PASSWORD` to demo values you choose. Set `GRADECORE_DATA_FILE` to `/var/data/gradecore.json` if you attach a persistent disk at `/var/data`. Do not set `PORT`; Render provides it automatically.
-6. For student records to survive deploys and restarts, attach a persistent disk mounted at `/var/data`. Render requires a paid web service for persistent disks. Without one, the app's local JSON data lives on an ephemeral filesystem and can be lost when the service restarts or deploys. [Render disk setup and limitations](https://render.com/docs/disks) · [Render pricing](https://render.com/pricing).
-7. Deploy. When the build succeeds, open the `onrender.com` URL shown in Render and try both sign-in roles.
+1. Create a MongoDB Atlas cluster and database user. Add `0.0.0.0/0` to Atlas network access so Render can connect (Render's outbound IPs may change). Use a strong, unique database password and copy the Atlas connection string. **Do not commit or share the connection string.**
+2. Push this repository to GitHub. The `.gitignore` excludes dependencies, build output, local settings, and `backend/data/*.json`. **Do not upload the data JSON file:** it may contain student names, emails, grades, and fee records.
+3. In Render, select **New → Blueprint**, connect the GitHub repository, and let Render load `render.yaml` from the repository root.
+4. When prompted, enter the Atlas URI for `MONGODB_URI` (replace `<password>` with the database user's password), plus new values for `MELBOURNE_TEACHER_PASSWORD` and `MELBOURNE_STUDENT_PASSWORD`. Enter these as Render secrets, not in source files or chat. Production startup fails if either app password is missing.
+5. Deploy. When the build succeeds, open the `onrender.com` URL shown in Render and try both sign-in roles. Render provides `PORT`; the blueprint sets the database name to `gradecore`.
+
+Records persist in MongoDB across deploys and restarts; a Render persistent disk is not needed for application data. Render's free web services can spin down when idle, so the first page load may take about a minute. [Render web service behavior](https://render.com/docs/faq).
 
 Render's free web services can spin down when idle, so the first page load may take about a minute; open the site shortly before presenting. [Render web service behavior](https://render.com/docs/faq).
 
-The student accounts currently share one demo password, and the fee figures are sample data. This setup is suitable for a project presentation, not for real student records. A public production release should use individual student credentials, a managed database, HTTPS, and proper account and payment controls.
+The student accounts currently share one demo password, and the fee figures are sample data. This setup is suitable for a project presentation, not for real student records. A public production release should use individual student credentials, a secured managed database, HTTPS, and proper account and payment controls.
 
 ## What the portal includes
 

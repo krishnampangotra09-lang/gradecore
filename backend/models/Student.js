@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { MongoClient } from 'mongodb';
 
 export const COURSES = Object.freeze(['Mathematics', 'Science', 'English', 'History']);
 export const ATTENDANCE_PERIODS = Object.freeze([
@@ -67,84 +68,135 @@ function addDemoStudents(data) {
   if (data.students.length < 60) throw new Error('Unable to populate the 60-student demo roster.');
   return changed;
 }
-function seed() {
-  fs.mkdirSync(path.dirname(DATA_FILE), { recursive: true });
-  if (!fs.existsSync(DATA_FILE)) {
-    const now = new Date().toISOString();
-    const data = { students: initialStudents.map((row, index) => ({
-      id: crypto.randomUUID(), name: row[0], email: row[1], className: '12', status: row[3],
-      grades: Object.fromEntries(COURSES.map((course, i) => [course, row[4][i]])),
-      fees: feeRecord(index),
-      createdAt: new Date(Date.now() - index * 86400000).toISOString(), updatedAt: now,
-    })), leaveRequests: [], feedback: [], courseRegistrations: [], examApplications: [], revaluationRequests: [], attendanceSessions: [] };
-    addDemoStudents(data);
-    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
-  } else {
-    const data = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
-    let changed = false;
-    for (const collection of ['leaveRequests', 'feedback', 'courseRegistrations', 'examApplications', 'revaluationRequests', 'attendanceSessions']) {
-      if (!Array.isArray(data[collection])) { data[collection] = []; changed = true; }
-    }
-    for (const student of data.students) {
-      if (student.className !== '12') { student.className = '12'; changed = true; }
-    }
-    data.students.forEach((student, index) => { if (!student.fees) { student.fees = feeRecord(index); changed = true; } });
-    if (addDemoStudents(data)) changed = true;
-    if (changed) fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+const COLLECTIONS = ['students', 'leaveRequests', 'feedback', 'courseRegistrations', 'examApplications', 'revaluationRequests', 'attendanceSessions'];
+
+function initialData() {
+  const data = fs.existsSync(DATA_FILE)
+    ? JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'))
+    : {
+      students: initialStudents.map((row, index) => ({
+        id: crypto.randomUUID(), name: row[0], email: row[1], className: '12', status: row[3],
+        grades: Object.fromEntries(COURSES.map((course, i) => [course, row[4][i]])),
+        fees: feeRecord(index),
+        createdAt: new Date(Date.now() - index * 86400000).toISOString(),
+        updatedAt: new Date().toISOString(),
+      })),
+    };
+  for (const collection of COLLECTIONS) {
+    if (!Array.isArray(data[collection])) data[collection] = [];
   }
+  for (const student of data.students) {
+    student.className = '12';
+  }
+  data.students.forEach((student, index) => {
+    if (!student.fees) student.fees = feeRecord(index);
+  });
+  addDemoStudents(data);
+  return data;
 }
+
 export class StudentStore {
-  constructor() { seed(); }
-  read() { return JSON.parse(fs.readFileSync(DATA_FILE, 'utf8')); }
-  all() { return this.read().students; }
-  allLeaves() { return this.read().leaveRequests || []; }
-  allAttendanceSessions() { return this.read().attendanceSessions || []; }
+  constructor() {
+    this.client = null;
+    this.db = null;
+    this.data = Object.fromEntries(COLLECTIONS.map(name => [name, []]));
+  }
+  async connect() {
+    if (this.db) return;
+    const uri = process.env.MONGODB_URI || 'mongodb://127.0.0.1:27017/gradecore';
+    this.client = new MongoClient(uri);
+    await this.client.connect();
+    this.db = this.client.db(process.env.MONGODB_DB || undefined);
+    await this.db.collection('students').createIndex({ id: 1 }, { unique: true });
+    await this.db.collection('students').createIndex({ email: 1 }, { unique: true });
+    await this.db.collection('attendanceSessions').createIndex({ date: 1, period: 1 }, { unique: true });
+    const seed = await this.db.collection('students').countDocuments() === 0 ? initialData() : null;
+    for (const name of COLLECTIONS) {
+      if (seed && await this.db.collection(name).countDocuments() === 0) {
+        if (seed[name].length) await this.db.collection(name).insertMany(seed[name]);
+      }
+      this.data[name] = await this.db.collection(name).find({}, { projection: { _id: 0 } }).toArray();
+    }
+  }
+  async close() {
+    if (this.client) await this.client.close();
+  }
+  all() { return this.data.students; }
+  allLeaves() { return this.data.leaveRequests; }
+  allAttendanceSessions() { return this.data.attendanceSessions; }
   attendanceSession(date, period) {
     return this.allAttendanceSessions().find(session => session.date === date && session.period === period) || null;
   }
-  saveAttendanceSession(session) {
-    const data = this.read();
-    const sessions = data.attendanceSessions || [];
+  async saveAttendanceSession(session) {
+    await this.db.collection('attendanceSessions').replaceOne(
+      { date: session.date, period: session.period },
+      session,
+      { upsert: true },
+    );
+    const sessions = this.data.attendanceSessions;
     const index = sessions.findIndex(item => item.date === session.date && item.period === session.period);
     if (index < 0) sessions.unshift(session);
     else sessions[index] = session;
-    data.attendanceSessions = sessions;
-    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
     return session;
   }
   collection(name) {
     if (!['feedback', 'courseRegistrations', 'examApplications', 'revaluationRequests'].includes(name)) {
       throw new Error(`Unknown student service collection: ${name}`);
     }
-    return this.read()[name] || [];
+    return this.data[name];
   }
-  appendToCollection(name, record) {
+  async appendToCollection(name, record) {
     if (!['feedback', 'courseRegistrations', 'examApplications', 'revaluationRequests'].includes(name)) {
       throw new Error(`Unknown student service collection: ${name}`);
     }
-    const data = this.read();
-    data[name] = [...(data[name] || []), record];
-    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
+    await this.db.collection(name).insertOne(record);
+    this.data[name].push(record);
     return record;
   }
-  updateCollection(name, id, changes) {
+  async updateCollection(name, id, changes) {
     if (!['feedback', 'courseRegistrations', 'examApplications', 'revaluationRequests'].includes(name)) {
       throw new Error(`Unknown student service collection: ${name}`);
     }
-    const data = this.read();
-    const records = data[name] || [];
+    const records = this.data[name];
     const index = records.findIndex(record => record.id === id);
     if (index < 0) return null;
+    const result = await this.db.collection(name).updateOne({ id }, { $set: changes });
+    if (!result.matchedCount) return null;
     records[index] = { ...records[index], ...changes };
-    data[name] = records;
-    fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2));
     return records[index];
   }
-  save(students) { const data = this.read(); data.students = students; fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2)); }
-  saveLeaves(leaveRequests) { const data = this.read(); data.leaveRequests = leaveRequests; fs.writeFileSync(DATA_FILE, JSON.stringify(data, null, 2)); }
-  create(student) { const students = this.all(); students.unshift(student); this.save(students); return student; }
-  update(id, changes) { const students = this.all(), index = students.findIndex(s => s.id === id); if (index < 0) return null; students[index] = { ...students[index], ...changes }; this.save(students); return students[index]; }
-  remove(id) { const students = this.all(), next = students.filter(s => s.id !== id); if (next.length === students.length) return false; this.save(next); return true; }
-  createLeave(request) { const requests = this.allLeaves(); requests.unshift(request); this.saveLeaves(requests); return request; }
-  updateLeave(id, changes) { const requests = this.allLeaves(), index = requests.findIndex(request => request.id === id); if (index < 0) return null; requests[index] = { ...requests[index], ...changes }; this.saveLeaves(requests); return requests[index]; }
+  async create(student) {
+    await this.db.collection('students').insertOne(student);
+    this.data.students.unshift(student);
+    return student;
+  }
+  async update(id, changes) {
+    const index = this.data.students.findIndex(student => student.id === id);
+    if (index < 0) return null;
+    const result = await this.db.collection('students').updateOne({ id }, { $set: changes });
+    if (!result.matchedCount) return null;
+    this.data.students[index] = { ...this.data.students[index], ...changes };
+    return this.data.students[index];
+  }
+  async remove(id) {
+    const result = await this.db.collection('students').deleteOne({ id });
+    if (!result.deletedCount) return false;
+    this.data.students = this.data.students.filter(student => student.id !== id);
+    return true;
+  }
+  async createLeave(request) {
+    await this.db.collection('leaveRequests').insertOne(request);
+    this.data.leaveRequests.unshift(request);
+    return request;
+  }
+  async updateLeave(id, changes) {
+    const index = this.data.leaveRequests.findIndex(request => request.id === id);
+    if (index < 0) return null;
+    const result = await this.db.collection('leaveRequests').updateOne({ id }, { $set: changes });
+    if (!result.matchedCount) return null;
+    this.data.leaveRequests[index] = { ...this.data.leaveRequests[index], ...changes };
+    return this.data.leaveRequests[index];
+  }
 }
+
+export const studentStore = new StudentStore();

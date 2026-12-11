@@ -1,15 +1,19 @@
 import crypto from 'node:crypto';
 import { promisify } from 'node:util';
-import { StudentStore } from '../models/Student.js';
+import { studentStore as students } from '../models/Student.js';
 
 const scrypt = promisify(crypto.scrypt);
-const students = new StudentStore();
 const teacherEmail = (process.env.MELBOURNE_TEACHER_EMAIL || 'teacher@melbourne.edu').trim().toLowerCase();
 const teacherName = process.env.MELBOURNE_TEACHER_NAME || 'Priya Sharma';
+const teacherPassword = process.env.MELBOURNE_TEACHER_PASSWORD || (process.env.NODE_ENV === 'production' ? '' : 'MelbourneTeach@2026');
+const studentPassword = process.env.MELBOURNE_STUDENT_PASSWORD || (process.env.NODE_ENV === 'production' ? '' : 'MelbourneStudent@2026');
+if (!teacherPassword || !studentPassword) {
+  throw new Error('Set MELBOURNE_TEACHER_PASSWORD and MELBOURNE_STUDENT_PASSWORD before starting in production.');
+}
 const teacherSalt = process.env.MELBOURNE_PASSWORD_SALT || crypto.randomBytes(16).toString('hex');
 const studentSalt = process.env.MELBOURNE_STUDENT_PASSWORD_SALT || crypto.randomBytes(16).toString('hex');
-const teacherHash = crypto.scryptSync(process.env.MELBOURNE_TEACHER_PASSWORD || 'MelbourneTeach@2026', teacherSalt, 64);
-const studentHash = crypto.scryptSync(process.env.MELBOURNE_STUDENT_PASSWORD || 'MelbourneStudent@2026', studentSalt, 64);
+const teacherHash = crypto.scryptSync(teacherPassword, teacherSalt, 64);
+const studentHash = crypto.scryptSync(studentPassword, studentSalt, 64);
 const sessions = new Map();
 const SESSION_MS = 8 * 60 * 60 * 1000;
 

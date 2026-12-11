@@ -1,0 +1,25 @@
+services:
+  - type: web
+    name: gradecore
+    runtime: node
+    plan: free
+    buildCommand: cd backend && npm ci && cd ../frontend && npm ci && npm run build
+    startCommand: cd backend && npm start
+    healthCheckPath: /
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NODE_VERSION
+        value: 20.19.0
+      - key: MONGODB_DB
+        value: gradecore
+      - key: MONGODB_URI
+        sync: false
+      - key: MELBOURNE_TEACHER_NAME
+        value: Priya Sharma
+      - key: MELBOURNE_TEACHER_EMAIL
+        value: teacher@melbourne.edu
+      - key: MELBOURNE_TEACHER_PASSWORD
+        sync: false
+      - key: MELBOURNE_STUDENT_PASSWORD
+        sync: false

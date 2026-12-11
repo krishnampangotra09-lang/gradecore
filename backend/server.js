@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleStudentRoutes } from './routes/studentRoutes.js';
+import { studentStore } from './models/Student.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 const frontend=path.join(root,'frontend','dist');
@@ -17,4 +18,11 @@ const server=http.createServer(async(req,res)=>{
   fs.readFile(file,(error,contents)=>{if(error){res.writeHead(404,{'Content-Type':'text/plain; charset=utf-8'});return res.end('GradeCore frontend not found. Start the Vite development server in frontend/ or run npm run build first.');}res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream'});res.end(contents);});
 });
 const port=Number(process.env.PORT||3000);
-server.listen(port,'0.0.0.0',()=>console.log(`GradeCore API ready at http://localhost:${port}`));
+try {
+  await studentStore.connect();
+  server.listen(port,'0.0.0.0',()=>console.log(`GradeCore API ready at http://localhost:${port}`));
+} catch (error) {
+  console.error('Unable to connect to MongoDB:', error.message);
+  await studentStore.close();
+  process.exitCode = 1;
+}

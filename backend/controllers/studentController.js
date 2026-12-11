@@ -1,8 +1,7 @@
 import crypto from 'node:crypto';
-import { StudentStore, COURSES, ATTENDANCE_PERIODS } from '../models/Student.js';
+import { studentStore as store, COURSES, ATTENDANCE_PERIODS } from '../models/Student.js';
 import { calculateAverage, calculateLetterGrade } from '../utils/gradeCalculator.js';
 
-const store = new StudentStore();
 const withGrade = student => { const totalMarks = Object.values(student.grades).reduce((sum, score) => sum + Number(score), 0); const outOfMarks = Object.keys(student.grades).length * 100; const average = outOfMarks ? Math.round((totalMarks / outOfMarks) * 100) : 0; return { ...student, totalMarks, outOfMarks, average, letter: calculateLetterGrade(average) }; };
 const validDate = value => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
@@ -58,7 +57,7 @@ export const studentController = {
     };
     return {...withGrade(student),fees:{...fees,due:Math.max(0,fees.total-fees.paid),paymentPercent:fees.total?Math.min(100,Math.round(fees.paid/fees.total*100)):0},leaves,services};
   },
-  createStudentServiceRequest(studentId,type,input) {
+  async createStudentServiceRequest(studentId,type,input) {
     const student=store.all().find(record=>record.id===studentId);
     if(!student||student.status!=='Active')return {status:404,error:'Active student record not found.'};
     const now=new Date().toISOString();
@@ -89,14 +88,14 @@ export const studentController = {
       const reason=String(input.reason||'').trim();
       if(!['Regular examination','Supplementary examination','Improvement examination'].includes(examType))return {status:400,error:'Choose a valid exam type.'};
       if(!COURSES.includes(course))return {status:400,error:'Choose a course from the list.'};
-      if(reason.length<5||reason.length>400)return {status:400,error:'Add a reason (5400 characters).'};
+      if(reason.length<5||reason.length>400)return {status:400,error:'Add a reason (5 to 400 characters).'};
       collection='examApplications';
       request={...base,examType,course,reason,status:'Pending'};
     }else if(type==='revaluation'){
       const course=String(input.course||'').trim();
       const reason=String(input.reason||'').trim();
       if(!COURSES.includes(course))return {status:400,error:'Choose a course from the list.'};
-      if(reason.length<5||reason.length>400)return {status:400,error:'Add a reason (5400 characters).'};
+      if(reason.length<5||reason.length>400)return {status:400,error:'Add a reason (5 to 400 characters).'};
       const exists=store.collection('revaluationRequests').some(item=>item.studentId===studentId&&item.course===course&&item.status==='Pending');
       if(exists)return {status:409,error:'A re-valuation request for this course is already pending.'};
       collection='revaluationRequests';
@@ -104,7 +103,7 @@ export const studentController = {
     }else{
       return {status:404,error:'Student service not found.'};
     }
-    return {status:201,request:store.appendToCollection(collection,request)};
+    return {status:201,request:await store.appendToCollection(collection,request)};
   },
   studentServiceRequests() {
     const sources=[
@@ -120,7 +119,7 @@ export const studentController = {
       className:students.get(request.studentId)?.className||'',
     }))).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt));
   },
-  reviewStudentServiceRequest(type,id,input,teacherName) {
+  async reviewStudentServiceRequest(type,id,input,teacherName) {
     const collections={
       'course-registration':'courseRegistrations',
       'exam-application':'examApplications',
@@ -133,30 +132,30 @@ export const studentController = {
     const request=store.collection(collection).find(item=>item.id===id);
     if(!request)return {status:404,error:'Student request not found.'};
     if(request.status!=='Pending')return {status:409,error:'This request has already been reviewed.'};
-    const updated=store.updateCollection(collection,id,{status,reviewedAt:new Date().toISOString(),reviewedBy:teacherName});
+    const updated=await store.updateCollection(collection,id,{status,reviewedAt:new Date().toISOString(),reviewedBy:teacherName});
     return {status:200,request:updated};
   },
   leaveRequests(status) {
     return store.allLeaves().filter(request=>!status||request.status===status).sort((a,b)=>new Date(b.submittedAt)-new Date(a.submittedAt));
   },
-  createLeaveRequest(studentId,input) {
+  async createLeaveRequest(studentId,input) {
     const student=store.all().find(record=>record.id===studentId);
     if(!student)return {status:404,error:'Student not found.'};
     const leaveType=String(input.leaveType||'').trim(),startDate=String(input.startDate||''),endDate=String(input.endDate||''),reason=String(input.reason||'').trim();
     if(!['Sick leave','Personal leave','Family responsibility','Other'].includes(leaveType))return {status:400,error:'Choose a valid leave type.'};
     const start=Date.parse(`${startDate}T00:00:00Z`),end=Date.parse(`${endDate}T00:00:00Z`);
     if(!Number.isFinite(start)||!Number.isFinite(end)||startDate.length!==10||endDate.length!==10||end<start)return {status:400,error:'Enter valid leave dates, with the end date on or after the start date.'};
-    if(reason.length<5||reason.length>400)return {status:400,error:'Add a short reason (5400 characters).'};
+    if(reason.length<5||reason.length>400)return {status:400,error:'Add a short reason (5 to 400 characters).'};
     const request={id:crypto.randomUUID(),studentId:student.id,studentName:student.name,className:student.className,leaveType,startDate,endDate,days:Math.floor((end-start)/86400000)+1,reason,status:'Pending',submittedAt:new Date().toISOString()};
-    return {status:201,request:store.createLeave(request)};
+    return {status:201,request:await store.createLeave(request)};
   },
-  reviewLeaveRequest(id,input,teacherName) {
+  async reviewLeaveRequest(id,input,teacherName) {
     const status=String(input.status||'');
     if(!['Approved','Rejected'].includes(status))return {status:400,error:'Choose approve or reject.'};
     const request=store.allLeaves().find(item=>item.id===id);
     if(!request)return {status:404,error:'Leave request not found.'};
     if(request.status!=='Pending')return {status:409,error:'This request has already been reviewed.'};
-    return {status:200,request:store.updateLeave(id,{status,reviewedAt:new Date().toISOString(),reviewedBy:teacherName})};
+    return {status:200,request:await store.updateLeave(id,{status,reviewedAt:new Date().toISOString(),reviewedBy:teacherName})};
   },
   attendance(date, periodInput) {
     const period=Number(periodInput);
@@ -186,7 +185,7 @@ export const studentController = {
       updatedAt:session?.updatedAt||null,
     }};
   },
-  saveAttendance(input,teacherName) {
+  async saveAttendance(input,teacherName) {
     const date=String(input.date||'');
     const period=Number(input.period);
     const schedule=ATTENDANCE_PERIODS.find(item=>item.period===period);
@@ -207,7 +206,7 @@ export const studentController = {
     }
     if (submittedIds.size!==rosterIds.size) return {status:400,error:'Mark every Class 12 student before saving attendance.'};
     const now=new Date().toISOString();
-    store.saveAttendanceSession({
+    await store.saveAttendanceSession({
       date,
       period,
       startTime:schedule.startTime,
@@ -222,17 +221,17 @@ export const studentController = {
     });
     return {status:200,attendance:this.attendance(date,period).attendance};
   },
-  create(input) {
+  async create(input) {
     const data=validate(input); if(typeof data==='string')return {status:400,error:data};
     if(store.all().length>=60)return {status:409,error:'The Class 12 roster is limited to 60 students.'};
     if(store.all().some(s=>s.email===data.email))return {status:409,error:'A student with that email already exists.'};
-    const now=new Date().toISOString(); return {status:201,student:withGrade(store.create({id:crypto.randomUUID(),...data,fees:{total:85000,paid:0,dueDate:'2026-12-20',lastPaymentDate:null},createdAt:now,updatedAt:now}))};
+    const now=new Date().toISOString(); return {status:201,student:withGrade(await store.create({id:crypto.randomUUID(),...data,fees:{total:85000,paid:0,dueDate:'2026-12-20',lastPaymentDate:null},createdAt:now,updatedAt:now}))};
   },
-  update(id,input) {
+  async update(id,input) {
     const current=store.all().find(s=>s.id===id); if(!current)return {status:404,error:'Student not found.'};
     const data=validate(input); if(typeof data==='string')return {status:400,error:data};
     if(store.all().some(s=>s.email===data.email&&s.id!==id))return {status:409,error:'A student with that email already exists.'};
-    return {status:200,student:withGrade(store.update(id,{...data,updatedAt:new Date().toISOString()}))};
+    return {status:200,student:withGrade(await store.update(id,{...data,updatedAt:new Date().toISOString()}))};
   },
-  remove(id) { return store.remove(id)?{status:200,ok:true}:{status:404,error:'Student not found.'}; },
+  async remove(id) { return await store.remove(id)?{status:200,ok:true}:{status:404,error:'Student not found.'}; },
 };

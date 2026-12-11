@@ -4,6 +4,14 @@
   "private": true,
   "type": "module",
   "description": "GradeCore student and grade API",
-  "scripts": { "start": "node server.js", "dev": "node --watch server.js" },
-  "engines": { "node": ">=18" }
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "engines": {
+    "node": ">=20.19"
+  },
+  "dependencies": {
+    "mongodb": "^7.10.0"
+  }
 }
