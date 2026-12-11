@@ -762,7 +762,7 @@ tbody tr:hover { background: #f8faf6; }
 .attendance-workspace-header { min-height: 62px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 0 max(24px, calc((100vw - 1252px) / 2)); border-bottom: 1px solid #e6ece4; background: #fff; }
 .attendance-workspace-header > span { color: #78877b; font-size: 10px; font-weight: 700; letter-spacing: 1px; }
 .attendance-workspace-header > span b { padding: 0 7px; color: #c4cec3; }
-.attendance-back-button { border: 0; background: none; color: #456b55; font: 600 12px 'DM Sans', sans-serif; cursor: pointer; }
+.attendance-back-button { border: 0; background: none; color: #456b55; font: 700 12px 'DM Sans', sans-serif; cursor: pointer; }
 .attendance-workspace-content { max-width: 1340px; margin: auto; padding: 32px 44px 24px; }
 .attendance-controls { display: grid; grid-template-columns: minmax(150px, .75fr) minmax(240px, 1.25fr) minmax(190px, 1fr); align-items: end; gap: 14px; margin-bottom: 15px; padding: 16px; }
 .attendance-control { display: grid; gap: 7px; color: #718176; font-size: 9px; font-weight: 700; letter-spacing: .8px; }
@@ -928,6 +928,7 @@ tbody tr:hover { background: #f8faf6; }
   border-color: #d7e3d4;
   background: #eaf2e8;
   color: #315541;
+  font-weight: 700;
 }
 .leave-filter-tabs button:focus-visible {
   outline: 3px solid rgba(92, 130, 96, .25);
