@@ -1053,6 +1053,46 @@ tbody tr:hover { background: #f8faf6; }
   outline: 3px solid rgba(92, 130, 96, .25);
   outline-offset: 2px;
 }
+.leave-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.leave-actions button {
+  min-height: 30px;
+  padding: 0 10px;
+  border: 1px solid;
+  border-radius: 6px;
+  font: 600 10px 'DM Sans', sans-serif;
+  cursor: pointer;
+  transition: background-color .16s ease, border-color .16s ease, color .16s ease;
+}
+.leave-actions .approve {
+  border-color: #cfe4d2;
+  background: #eaf5ec;
+  color: #2f7042;
+}
+.leave-actions .approve:hover:not(:disabled) {
+  border-color: #add2b5;
+  background: #dcefe1;
+}
+.leave-actions .decline {
+  border-color: #f0d0ce;
+  background: #fceeed;
+  color: #a4433f;
+}
+.leave-actions .decline:hover:not(:disabled) {
+  border-color: #e5b7b3;
+  background: #f7dfdd;
+}
+.leave-actions button:focus-visible {
+  outline: 3px solid rgba(92, 130, 96, .25);
+  outline-offset: 2px;
+}
+.leave-actions button:disabled {
+  cursor: wait;
+  opacity: .5;
+}
 @media (max-width: 520px) {
   .leave-toolbar {
     align-items: flex-start;
