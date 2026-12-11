@@ -71,13 +71,13 @@ function LoginPage({ onLogin, onBack, busy, error, initialRole }) {
           <button type="button" role="tab" aria-selected={role==='student'} className={role==='student'?'selected':''} onClick={()=>chooseRole('student')}>Student</button>
         </div>
         <form onSubmit={e=>{e.preventDefault();onLogin(email,password,role);}}>
-          <label className="login-field">{role==='student'?'Student email':'University email'}<span className="login-input-wrap"><span>âœ‰</span><input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></span></label>
-          <label className="login-field">Password<span className="login-input-wrap"><span>â™™</span><input type={showPassword?'text':'password'} autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" className="password-toggle" onClick={()=>setShowPassword(!showPassword)}>{showPassword?'Hide':'Show'}</button></span></label>
+          <label className="login-field">{role==='student'?'Student email':'University email'}<span className="login-input-wrap"><input type="email" autoComplete="username" required value={email} onChange={e=>setEmail(e.target.value)}/></span></label>
+          <label className="login-field">Password<span className="login-input-wrap"><input type={showPassword?'text':'password'} autoComplete="current-password" required value={password} onChange={e=>setPassword(e.target.value)}/><button type="button" className="password-toggle" onClick={()=>setShowPassword(!showPassword)}>{showPassword?'Hide':'Show'}</button></span></label>
           {error&&<div className="login-error" role="alert">{error}</div>}
-          <button className="login-submit" disabled={busy}>{busy?'Signing you in&':role==='student'?'Student sign in':'Faculty sign in'}<span>→</span></button>
+          <button className="login-submit" disabled={busy}>{busy?'Signing you in…':role==='student'?'Student sign in':'Faculty sign in'}<span>→</span></button>
         </form>
         <div className="login-divider"><span>SECURE {role==='student'?'STUDENT':'FACULTY'} ACCESS</span></div>
-        <div className="login-tip"><span className="login-tip-icon">3</span><p><strong>{role==='student'?'Your Melbourne student portal':'Welcome, Melbourne educators'}</strong><br/>{role==='student'?'Results, fees, and leave requests.':'Your students’ progress is in good hands.'}</p></div>
+        <div className="login-tip"><p><strong>{role==='student'?'Your Melbourne student portal':'Welcome, Melbourne educators'}</strong><br/>{role==='student'?'Results, fees, and leave requests.':'Your students’ progress is in good hands.'}</p></div>
       </div>
       <footer className="login-panel-footer">Need help signing in? <a href="mailto:faculty@melbourne.edu">Contact the academic office</a></footer>
     </section>
